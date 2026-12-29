@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ramayana: The Forest Journey — Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a17;color:#fff;font-family:system-ui,Segoe UI,Arial}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#hud{position:fixed;left:14px;top:12px;max-width:min(440px,calc(100vw - 28px));padding:12px 15px;background:#101a17d9;border:1px solid #d8b66a88;border-radius:14px;backdrop-filter:blur(8px);pointer-events:none}
+#title{font-weight:800;letter-spacing:.12em;color:#f4d28b;font-size:12px}
+#mission{font-size:14px;margin-top:5px;line-height:1.35}
+#status{font-size:12px;color:#d7e2d5;margin-top:6px}
+#hint{position:fixed;right:14px;top:14px;padding:9px 12px;border-radius:12px;background:#101a17c9;border:1px solid #ffffff30;font-size:12px}
+#toast{position:fixed;left:50%;top:25%;transform:translate(-50%,-10px);opacity:0;transition:.25s;background:#17251feF;border:1px solid #e6c47c;padding:12px 18px;border-radius:12px;text-align:center;max-width:85vw;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#touch{position:fixed;bottom:20px;left:18px;display:none;gap:8px;align-items:center}
+.pad{display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px 48px;gap:4px}
+.ctrl{border:1px solid #f1d59a88;background:#13251dcc;color:white;border-radius:12px;font-size:20px;touch-action:none}
+#interact{position:fixed;right:22px;bottom:32px;width:76px;height:76px;border-radius:50%;display:none;background:#8d5e26dd;border:2px solid #f5d68c;color:white;font-weight:700}
+#legend{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:#d5dfd4;background:#101a17b8;padding:7px 12px;border-radius:20px;white-space:nowrap}
+@media(pointer:coarse){#touch,#interact{display:flex}#hint{display:none}#legend{bottom:8px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="title">RAMAYANA · THE FOREST JOURNEY</div><div id="mission">Chapter 1: The Sage's Request<br>Explore the forest and gather 3 lotus flowers for the forest shrine.</div><div id="status">Lotus gathered: 0 / 3</div></div>
+<div id="hint">WASD / Arrow keys · E to interact</div>
+<div id="toast"></div>
+<div id="touch"><div class="pad">
+<button class="ctrl" style="grid-column:2;grid-row:1" data-key="ArrowUp">▲</button>
+<button class="ctrl" style="grid-column:1;grid-row:2" data-key="ArrowLeft">◀</button>
+<button class="ctrl" style="grid-column:2;grid-row:2" data-key="ArrowDown">▼</button>
+<button class="ctrl" style="grid-column:3;grid-row:2" data-key="ArrowRight">▶</button>
+</div></div>
+<button id="interact">ACT</button>
+<div id="legend">A peaceful open-world story prototype · Find the glowing lotus markers</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const world={w:2400,h:1700};
+const player={x:340,y:360,r:15,speed:235};
+const keys={};let flowers=[],collected=0,completed=false,nearShrine=false;
+const shrine={x:1870,y:790};
+const trees=[];
+let seed=19;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
+for(let i=0;i<145;i++){let x=80+rand()*2240,y=80+rand()*1540;if(Math.hypot(x-shrine.x,y-shrine.y)>170 && Math.hypot(x-player.x,y-player.y)>100)trees.push({x,y,r:18+rand()*20})}
+const ponds=[{x:850,y:520,rx:170,ry:95},{x:1450,y:1180,rx:220,ry:120},{x:430,y:1230,rx:130,ry:75}];
+const spots=[{x:670,y:260},{x:1160,y:820},{x:1740,y:1320},{x:2050,y:420},{x:990,y:1430}];
+spots.forEach((p,i)=>flowers.push({...p,taken:false,phase:i*1.7}));
+function say(t){let el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(say.timer);say.timer=setTimeout(()=>el.classList.remove('show'),2400)}
+function update(dt){
+ let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+ let dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+ let m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
+ let nx=Math.max(30,Math.min(world.w-30,player.x+dx*player.speed*dt));
+ let ny=Math.max(30,Math.min(world.h-30,player.y+dy*player.speed*dt));
+ // Keep the character on the forest paths rather than walking through deep water.
+ let blocked=ponds.some(p=>((nx-p.x)/p.rx)**2+((ny-p.y)/p.ry)**2<1);
+ if(!blocked){player.x=nx;player.y=ny}
+ flowers.forEach(f=>{if(!f.taken&&Math.hypot(player.x-f.x,player.y-f.y)<34){f.taken=true;collected++;document.getElementById('status').textContent=`Lotus gathered: ${collected} / 3`;say('Lotus gathered. A small offering for the shrine.');if(collected>=3)say('You have gathered enough lotus flowers. Visit the shrine.')}});
+ nearShrine=Math.hypot(player.x-shrine.x,player.y-shrine.y)<95;
+ if(nearShrine&&keys.e){keys.e=false;if(collected>=3&&!completed){completed=true;document.getElementById('mission').innerHTML='Chapter 1 Complete<br>The offering has been placed. Your journey through the forest continues.';say('Chapter complete · The forest path awaits.')}else if(!completed){say(`The shrine awaits ${3-collected} more lotus flower(s).`)}}
+}
+function draw(){
+ const camX=Math.max(0,Math.min(world.w-W,player.x-W/2)),camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
+ ctx.clearRect(0,0,W,H);
+ // layered forest floor
+ ctx.fillStyle='#294b36';ctx.fillRect(0,0,W,H);
+ for(let y=-((camY%90));y<H;y+=90)for(let x=-((camX%90));x<W;x+=90){ctx.fillStyle=((Math.floor((x+camX)/90)+Math.floor((y+camY)/90))%2)?'#31553b':'#2d5038';ctx.fillRect(x,y,90,90)}
+ // paths
+ ctx.lineCap='round';ctx.strokeStyle='#9b8055';ctx.lineWidth=94;ctx.beginPath();ctx.moveTo(170-camX,350-camY);ctx.bezierCurveTo(700-camX,500-camY,900-camX,900-camY,1300-camX,850-camY);ctx.bezierCurveTo(1570-camX,820-camY,1660-camX,700-camY,shrine.x-camX,shrine.y-camY);ctx.stroke();
+ ctx.strokeStyle='#b79b6c';ctx.lineWidth=3;ctx.stroke();
+ // water
+ ponds.forEach(p=>{ctx.fillStyle='#286f78';ctx.beginPath();ctx.ellipse(p.x-camX,p.y-camY,p.rx,p.ry,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#6fb3a8';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#a4d2bd88';ctx.lineWidth=2;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(p.x-camX,p.y-camY+i*15,p.rx*.65,p.ry*.55,0,0,Math.PI*2);ctx.stroke()}});
+ // trees
+ trees.forEach(t=>{let x=t.x-camX,y=t.y-camY;if(x<-70||y<-70||x>W+70||y>H+70)return;ctx.fillStyle='#60452c';ctx.fillRect(x-5,y+4,10,t.r);ctx.fillStyle='#183d2b';ctx.beginPath();ctx.arc(x,y,t.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#376a42';ctx.beginPath();ctx.arc(x-7,y-8,t.r*.63,0,Math.PI*2);ctx.fill()});
+ // shrine
+ let sx=shrine.x-camX,sy=shrine.y-camY;
+ ctx.fillStyle='#d5ad58';ctx.fillRect(sx-42,sy-24,84,54);ctx.fillStyle='#9b482b';ctx.beginPath();ctx.moveTo(sx-52,sy-24);ctx.lineTo(sx,sy-86);ctx.lineTo(sx+52,sy-24);ctx.fill();ctx.fillStyle='#f4d58d';ctx.fillRect(sx-10,sy+4,20,26);
+ ctx.fillStyle='#ffe9a7';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('FOREST SHRINE',sx,sy+54);
+ // lotus flowers
+ flowers.forEach(f=>{if(f.taken)return;let x=f.x-camX,y=f.y-camY,pulse=1+Math.sin(performance.now()/300+f.phase)*.12;ctx.save();ctx.translate(x,y);ctx.scale(pulse,pulse);ctx.fillStyle='#ffe38a';ctx.shadowColor='#ffe38a';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#f5a7c4';for(let a=0;a<6;a++){ctx.beginPath();ctx.ellipse(Math.cos(a*Math.PI/3)*8,Math.sin(a*Math.PI/3)*8,5,9,a*Math.PI/3,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#ffe99a';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();ctx.restore()});
+ // player: respectful stylized prince silhouette
+ let px=player.x-camX,py=player.y-camY;
+ ctx.fillStyle='#14251d88';ctx.beginPath();ctx.ellipse(px,py+17,18,8,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#d69a56';ctx.beginPath();ctx.arc(px,py-13,10,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#e8b85e';ctx.beginPath();ctx.moveTo(px-10,py-19);ctx.lineTo(px,py-34);ctx.lineTo(px+10,py-19);ctx.fill();
+ ctx.fillStyle='#d58c32';ctx.fillRect(px-10,py-3,20,26);ctx.fillStyle='#f1d28c';ctx.fillRect(px-11,py+2,22,4);
+ ctx.strokeStyle='#f0d49a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(px+13,py-12);ctx.quadraticCurveTo(px+29,py+5,px+13,py+22);ctx.stroke();
+ // direction / interaction marker
+ if(nearShrine){ctx.strokeStyle='#ffe5a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,34,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff1c4';ctx.font='12px system-ui';ctx.fillText('Press E / ACT',px,py-47)}
+ // compass and minimap
+ ctx.fillStyle='#10241edb';ctx.fillRect(W-142,H-132,126,116);ctx.strokeStyle='#d9c28b';ctx.strokeRect(W-142,H-132,126,116);
+ ctx.fillStyle='#8bb17b';ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText('FOREST MAP',W-132,H-115);
+ const mx=x=>W-132+x/world.w*105,my=y=>H-102+y/world.h*76;
+ ponds.forEach(p=>{ctx.fillStyle='#4e9a9d';ctx.beginPath();ctx.ellipse(mx(p.x),my(p.y),p.rx/world.w*105,p.ry/world.h*76,0,0,Math.PI*2);ctx.fill()});
+ ctx.fillStyle='#f1d38a';ctx.beginPath();ctx.arc(mx(shrine.x),my(shrine.y),4,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(mx(player.x),my(player.y),4,0,Math.PI*2);ctx.fill();
+}
+let last=performance.now();function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
+document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.getElementById('interact').addEventListener('pointerdown',e=>{e.preventDefault();keys.e=true;setTimeout(()=>keys.e=false,100)});
+})();
+</script></body></html>
